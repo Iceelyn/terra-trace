@@ -36,10 +36,20 @@ export async function registerPhotoRoutes(app: App, ctx: AppContext): Promise<vo
     },
   );
 
+  // Auth via bearer header or ?access_token= — <img> tags cannot set headers.
   app.get(
     '/api/photos/:sha256',
-    { onRequest: guard(), schema: { tags: ['capture'], params } },
+    { schema: { tags: ['capture'], params, querystring: z.object({ access_token: z.string().optional() }) } },
     async (req, reply) => {
+      try {
+        if (req.query.access_token) {
+          app.jwt.verify(req.query.access_token);
+        } else {
+          await req.jwtVerify();
+        }
+      } catch {
+        return reply.code(401).send({ error: 'unauthorized', message: 'valid token required' });
+      }
       const rows = await sql`select mime, bytes from photos where sha256 = ${req.params.sha256}`;
       const photo = rows[0];
       if (!photo) return reply.code(404).send({ error: 'not_found', message: 'no such photo' });
