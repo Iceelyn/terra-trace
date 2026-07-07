@@ -68,6 +68,12 @@ One entry per decision or correction, with the reason. Newest last.
     the export; the seeded demo has one in-tolerance variance (-0.6%) and one
     violating lot (-5.2%).
 
-15. **Fastify 5 + swagger UI pinned to Zod-generated OpenAPI** — the OpenAPI doc is
+15. **postgres.js JSON gotcha: a JS string parameter written to a jsonb column is
+    JSON-encoded** — `set payload = ${text}::jsonb` stores a jsonb *string scalar*,
+    not the parsed object (found via failing tamper-test restores). Rule adopted:
+    every jsonb write goes through `sql.json(object)`; jsonb membership queries use
+    `jsonb_array_elements` with text params instead of `@>` with stringified JSON.
+
+16. **Fastify 5 + swagger UI pinned to Zod-generated OpenAPI** — the OpenAPI doc is
     produced from the same schemas that actually validate requests, so the docs
     cannot drift from behavior.
