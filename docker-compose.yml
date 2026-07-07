@@ -1,0 +1,49 @@
+# TerraTrace — one command demo:  docker compose up
+# Web app + API on :8080, mock downstream passport platform on :4100.
+# Demo credentials are printed by the api service during startup (seed).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: terratrace
+      POSTGRES_PASSWORD: terratrace
+      POSTGRES_DB: terratrace
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U terratrace -d terratrace']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  api:
+    build: .
+    command: ['node', 'apps/api/dist/main.js']
+    environment:
+      DATABASE_URL: postgres://terratrace:terratrace@db:5432/terratrace
+      JWT_SECRET: dev-secret-change-me
+      SEED_ON_START: '1'
+      WEB_DIST: /app/apps/web/dist
+      PUBLIC_BASE_URL: http://localhost:8080
+      # Demo-only key, also handed to the mock passport service below.
+      SEED_DEMO_API_KEY: tt_demo_2f8c1a4be9d7c305
+    ports:
+      - '8080:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+
+  passport:
+    build: .
+    command: ['node', 'apps/mock-passport/dist/main.js']
+    environment:
+      TERRATRACE_URL: http://api:8080
+      TERRATRACE_API_KEY: tt_demo_2f8c1a4be9d7c305
+      PORT: '4100'
+    ports:
+      - '4100:4100'
+    depends_on:
+      - api
+
+volumes:
+  dbdata:

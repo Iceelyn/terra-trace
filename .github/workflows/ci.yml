@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: terratrace
+          POSTGRES_PASSWORD: terratrace
+          POSTGRES_DB: terratrace_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U terratrace -d terratrace_test"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm -r build
+      - name: Unit + integration tests (incl. tamper-evidence suite)
+        run: pnpm -r --workspace-concurrency=1 test
+        env:
+          TEST_DATABASE_URL: postgres://terratrace:terratrace@localhost:5433/terratrace_test
