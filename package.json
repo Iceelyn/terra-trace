@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm --filter @terratrace/shared build && pnpm -r typecheck",
     "test": "pnpm --filter @terratrace/shared build && pnpm -r --workspace-concurrency=1 test",
     "dev": "pnpm --filter @terratrace/shared build && pnpm -r --parallel dev",
     "db:migrate": "pnpm --filter @terratrace/api db:migrate",
