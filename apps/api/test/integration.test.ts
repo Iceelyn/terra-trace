@@ -414,3 +414,40 @@ describe('openapi', () => {
     );
   });
 });
+
+describe('terminal status stickiness', () => {
+  it('a late event on a cleared lot is recorded and flagged, but does not reopen the lot', async () => {
+    const envelope = signedEnvelope(transporterDev, {
+      type: 'WEIGHBRIDGE',
+      lot: { id: lots[0]!.id, clientRef: null },
+      siteId: weighbridgeSiteId,
+      capturedAt: new Date().toISOString(),
+      gps: null,
+      photos: [],
+      data: { massKg: 24620 },
+    });
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/events',
+      headers: auth(transporterDev.token),
+      payload: envelope,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { flags: { type: string }[] };
+    expect(body.flags.map((f) => f.type)).toContain('EVENT_AFTER_CLEARANCE');
+
+    const detail = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/lots/${lots[0]!.id}`,
+      headers: auth(producerDev.token),
+    });
+    expect((detail.json() as { lot: { status: string } }).lot.status).toBe('cleared');
+
+    const verify = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/lots/${lots[0]!.id}/verify`,
+      headers: auth(producerDev.token),
+    });
+    expect((verify.json() as { ok: boolean }).ok).toBe(true);
+  });
+});

@@ -176,10 +176,21 @@ async function appendToChain(
   `;
   const eventId = inserted[0]!.id as string;
 
-  const nextStatus = statusAfter(payload);
+  // Terminal statuses are sticky: a cleared (or held) lot does not silently
+  // reopen — the late event is recorded (append-only) and flagged instead.
+  const terminal = (lot.status === 'cleared' || lot.status === 'held') && payload.type !== 'BORDER_INSPECTION';
+  const nextStatus = terminal ? lot.status : statusAfter(payload);
   await tx`update lots set head_hash = ${eventHash}, status = ${nextStatus} where id = ${lot.id}`;
 
   const flags = await evaluateFlags(tx, lot.id, eventId, payload);
+  if (terminal) {
+    await tx`
+      insert into flags (lot_id, event_id, type, severity, detail)
+      values (${lot.id}, ${eventId}, 'EVENT_AFTER_CLEARANCE', 'warning',
+              ${tx.json({ lotStatus: lot.status, eventType: payload.type } as never)})
+    `;
+    flags.push({ type: 'EVENT_AFTER_CLEARANCE', severity: 'warning', detail: { lotStatus: lot.status, eventType: payload.type } });
+  }
 
   return {
     eventId,

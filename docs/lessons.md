@@ -74,6 +74,13 @@ One entry per decision or correction, with the reason. Newest last.
     every jsonb write goes through `sql.json(object)`; jsonb membership queries use
     `jsonb_array_elements` with text params instead of `@>` with stringified JSON.
 
-16. **Fastify 5 + swagger UI pinned to Zod-generated OpenAPI** — the OpenAPI doc is
+16. **Terminal lot statuses are sticky** — a browser e2e run exposed that appending a
+    weighbridge event to a cleared lot silently reopened it to `in_transit`. Now a
+    cleared/held lot keeps its status on late events (still recorded — the chain is
+    append-only) and gets an `EVENT_AFTER_CLEARANCE` warning flag instead; a fresh
+    BORDER_INSPECTION can still update the disposition. Caught by watching the real
+    UI, not the tests — screenshots earn their keep.
+
+17. **Fastify 5 + swagger UI pinned to Zod-generated OpenAPI** — the OpenAPI doc is
     produced from the same schemas that actually validate requests, so the docs
     cannot drift from behavior.
